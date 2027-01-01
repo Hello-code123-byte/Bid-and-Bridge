@@ -63,6 +63,9 @@ details summary{cursor:pointer;font-weight:600;padding:6px 0}
 .win{text-align:center;padding:20px 0}.win .num{font-size:48px;font-weight:800}
 .sheet .mini button{width:58px;height:58px;margin:0}
 .sheet .mini.sm button{width:44px;height:44px;font-size:22px}.mini.sm .num{width:32px;font-size:24px}
+.sheet .row>button{width:auto;margin:0}
+@media (min-width:700px){.wrap{max-width:760px;padding:24px 24px 60px}h1{font-size:56px}.chip{min-width:120px}.score{flex-wrap:wrap;overflow:visible}.modal{align-items:center}.sheet{max-width:560px;border-radius:20px}}
+@media (max-height:500px) and (orientation:landscape){.step{margin:10px 0}.step .num{font-size:44px}h1{margin:12px 0 4px}}.row input{flex:1;min-width:0}
 .bar{height:6px;background:var(--line);border-radius:3px;margin:0 0 12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .dl{display:inline-block;font-size:10px;font-weight:700;background:var(--gold);color:#1a1a12;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 tr.hr{cursor:pointer}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
@@ -74,7 +77,8 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function uid(){return Math.random().toString(36).slice(2,8)}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function lastRound(n){return Math.floor((52-n)/n)+1}
-function totalR(){return lastRound(S.players.length)}
+function totalR(){return S.len==='inf'?Infinity:(S.len>0?S.len:lastRound(S.players.length))}
+function lenControls(n){var f=lastRound(n),inf=S.len==='inf';return'<div style="margin-bottom:14px"><div class="pill" style="margin-bottom:6px">Game length (rounds)</div><div class="row"><input type="number" inputmode="numeric" min="1" data-a="lenv" value="'+(inf?'':(S.len>0?S.len:f))+'" placeholder="'+(inf?'Unlimited':f)+'" aria-label="Number of rounds"'+(inf?' disabled':'')+'><button data-a="luf" style="white-space:nowrap">Formula</button><button data-a="lui" class="'+(inf?'p':'')+'" style="white-space:nowrap">Unlimited</button></div></div>'}
 function cards(r){return r}
 function hscore(id){return S.hist.reduce(function(a,h){return a+(h.d[id]||0)},0)}
 function score(id){return hscore(id)+((S.adj&&S.adj[id])||0)}
@@ -86,10 +90,35 @@ function delta(id){return dl(bid(id),wins(id))}
 function dl(b,w){return w===b?b*b+10:-Math.abs(w-b)}
 function dealer(){var n=S.players.length;return S.players[(((S.d0||0)+S.r-1)%n+n)%n]}
 function ordered(){var i=S.players.indexOf(dealer());return S.players.slice(i).concat(S.players.slice(0,i))}
+var UNDO=[];
+function snap(){return JSON.stringify({players:S.players,r:S.r,phase:S.phase,bids:S.bids,res:S.res,hist:S.hist,adj:S.adj,stash:S.stash,d0:S.d0,ended:S.ended,len:S.len,names:S.names})}
+function applyTheme(){var d=document.documentElement;if(S.theme==='light'||S.theme==='dark')d.setAttribute('data-theme',S.theme);else d.removeAttribute('data-theme')}
+function forbid(p){var f=cards(S.r)-(sumBids()-bid(p.id));return f>=0?'<br><span class="pill">can\u2019t guess '+f+'</span>':''}
+function exactCount(id){return S.hist.reduce(function(a,h){return a+(h.d[id]==null?0:(h.w&&h.w[id]!=null?(h.w[id]===h.b[id]?1:0):(h.d[id]>0?1:0)))},0)}
+function ranked(){return S.players.map(function(p){return{p:p,s:score(p.id),e:exactCount(p.id)}}).sort(function(a,b){return b.s-a.s||(S.tb==='exact'?b.e-a.e:0)})}
+function eq(a,b){return a.s===b.s&&(S.tb!=='exact'||a.e===b.e)}
+function joinN(a){return a.map(function(x){return esc(x)}).join(' & ')}
+function awards(){if(!S.hist.length)return'';
+ var st=S.players.map(function(p){var ov=0,un=0,best=-1e9,cum=0,mn=0;S.hist.forEach(function(h){if(h.d[p.id]==null)return;var w=h.w&&h.w[p.id]!=null?h.w[p.id]:null,b=h.b[p.id];if(w!=null){if(b>w)ov+=b-w;else un+=w-b}if(h.d[p.id]>best)best=h.d[p.id];cum+=h.d[p.id];if(cum<mn)mn=cum});return{n:p.name,ex:exactCount(p.id),ov:ov,un:un,best:best,cb:score(p.id)-mn}});
+ function aw(k,label,unit){var m=Math.max.apply(null,st.map(function(x){return x[k]}));if(!(m>0))return'';return'<div class="bidrow"><span class="nm">'+label+'</span><span style="text-align:right"><b>'+joinN(st.filter(function(x){return x[k]===m}).map(function(x){return x.n}))+'</b><br><span class="pill">'+m+unit+'</span></span></div>'}
+ var out=aw('ex','Most exact guesses',' exact')+aw('best','Best single round',' pts')+aw('cb','Biggest comeback',' pts up from lowest')+aw('ov','Biggest overbidder',' hands too high')+aw('un','Biggest underbidder',' hands too low');
+ return out?'<div class="card"><h2 style="margin-bottom:8px">Awards</h2>'+out+'</div>':''}
+function getArc(){try{return JSON.parse(localStorage.getItem('gbridge-arc')||'[]')}catch(e){return[]}}
+function addArc(r){try{var a=getArc().filter(function(x){return x.id!==r.id});a.push(r);localStorage.setItem('gbridge-arc',JSON.stringify(a.slice(-200)))}catch(e){}}
+function statsView(){var a=getArc(),m={};a.forEach(function(g){g.p.forEach(function(x){var k=x.n.trim().toLowerCase(),o=m[k]=m[k]||{n:x.n,g:0,w:0,t:0};o.g++;o.t+=x.s;if(x.w)o.w++})});
+ var rows=Object.keys(m).map(function(k){return m[k]}).sort(function(x,y){return y.w-x.w||y.g-x.g}),h='<div class="top"><h2>Past games</h2><button data-a="backhome">Back</button></div>';
+ if(!a.length)return h+'<div class="card"><p style="margin:0">No finished games yet. A game is saved here when it reaches the final summary.</p></div>';
+ h+='<div class="card"><h2 style="margin-bottom:8px;font-size:18px">All-time</h2><div class="tw"><table><tr><th style="text-align:left">Player</th><th>Games</th><th>Wins</th><th>Avg</th></tr>'+rows.map(function(o){return'<tr><td style="text-align:left">'+esc(o.n)+'</td><td>'+o.g+'</td><td>'+o.w+'</td><td>'+Math.round(o.t/o.g)+'</td></tr>'}).join('')+'</table></div></div>';
+ return h+'<div class="card"><h2 style="margin-bottom:8px;font-size:18px">Recent games</h2>'+a.slice(-10).reverse().map(function(g){return'<div class="bidrow"><span class="nm">'+new Date(g.t).toLocaleDateString()+'<br><span class="pill">'+g.r+' rounds</span></span><span style="text-align:right;font-size:14px">'+g.p.map(function(x){return(x.w?'<b>':'')+esc(x.n)+' '+x.s+(x.w?'</b>':'')}).join(' \u00b7 ')+'</span></div>'}).join('')+'</div><button class="danger big" data-a="askcstat">Clear history</button>'}
+function hasEntries(){return Object.keys(S.bids).length>0||Object.keys(S.res).length>0}
+function stashCur(){if(hasEntries()||S.phase==='result'){S.stash=S.stash||{};S.stash[S.r]={bids:S.bids,res:S.res,phase:S.phase}}}
+function load(r){var s=S.stash&&S.stash[r];if(s){S.bids=s.bids;S.res=s.res;S.phase=s.phase;delete S.stash[r]}else{S.bids={};S.res={};S.phase='bid'}}
+function hasR(r){return S.hist.some(function(h){return h.r===r})}
+function nextEmpty(from){var t=totalR(),r;for(r=from+1;r<=t;r++)if(!hasR(r))return r;for(r=1;r<from;r++)if(!hasR(r))return r;return t+1}
 function dtag(p){return dealer().id===p.id?'<span class="dl">DEALER</span>':''}
 function nameInputs(){var s='<div style="margin-bottom:14px">';for(var i=0;i<S.n;i++)s+='<input type="text" maxlength="20" data-a="hname" data-i="'+i+'" value="'+esc((S.names&&S.names[i])||'Player '+(i+1))+'" aria-label="Player '+(i+1)+' name" style="margin-bottom:8px">';return s+'</div>'}
 var COL=['#e0b04f','#6fd09a','#ff8a7d','#7fb2ff','#d59bff','#ffb86b','#5fd6d6','#c9c9c9'];
-function results(){var rk=S.players.map(function(p){return{n:p.name,s:score(p.id)}}).sort(function(a,b){return b.s-a.s}),pl=0,ps=null,o=['1st','2nd','3rd'];return'German Bridge results'+String.fromCharCode(10)+rk.map(function(x,i){if(x.s!==ps){pl=i;ps=x.s}return(pl<3?o[pl]:(pl+1)+'th')+' '+x.n+': '+x.s}).join(String.fromCharCode(10))}
+function results(){var rk=ranked(),pl=0,ps=null,o=['1st','2nd','3rd'];return'German Bridge results'+String.fromCharCode(10)+rk.map(function(x,i){if(!ps||!eq(ps,x))pl=i;ps=x;return(pl<3?o[pl]:(pl+1)+'th')+' '+x.p.name+': '+x.s}).join(String.fromCharCode(10))}
 function copyText(tx,btn){function ok(){btn.textContent='Copied!'}function alt(){if(navigator.share){navigator.share({text:tx}).catch(function(){})}else{var ta=document.createElement('textarea');ta.value=tx;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}try{navigator.clipboard.writeText(tx).then(ok,alt)}catch(e){alt()}}
 function chart(){var W=320,H=190,L=32,R=8,T=8,B=22,n=S.hist.length;if(n<1)return'';
  var ser=S.players.map(function(p){var a=[0],t=0;S.hist.forEach(function(h){t+=h.d[p.id]||0;a.push(t)});a[n]+=(S.adj&&S.adj[p.id])||0;return a});
@@ -98,30 +127,30 @@ function chart(){var W=320,H=190,L=32,R=8,T=8,B=22,n=S.hist.length;if(n<1)return
  var g='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" opacity=".3"/><text x="2" y="'+(Y(mx)+4)+'" font-size="10" fill="currentColor">'+mx+'</text><text x="2" y="'+(Y(0)+4)+'" font-size="10" fill="currentColor">0</text>'+(mn<0?'<text x="2" y="'+(Y(mn)+4)+'" font-size="10" fill="currentColor">'+mn+'</text>':'')+'<text x="'+(W-R)+'" y="'+(H-5)+'" font-size="10" text-anchor="end" fill="currentColor">Round '+n+'</text>';
  ser.forEach(function(a,k){g+='<polyline fill="none" stroke="'+COL[k%8]+'" stroke-width="2.5" stroke-linejoin="round" points="'+a.map(function(v,i){return X(i).toFixed(1)+','+Y(v).toFixed(1)}).join(' ')+'"/>'});
  return'<div class="card"><h2 style="margin-bottom:8px">Score race</h2><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;color:var(--mut)" role="img" aria-label="Score by round">'+g+'</svg><div class="legend">'+S.players.map(function(p,k){return'<span><i style="background:'+COL[k%8]+'"></i>'+esc(p.name)+'</span>'}).join('')+'</div></div>'}
-function endExtras(){return chart()+'<button class="big" data-a="copy">Copy results</button>'}
-function start(){S.players=[];for(var i=1;i<=S.n;i++)S.players.push({id:uid(),name:((S.names&&S.names[i-1])||'').trim()||'Player '+i});S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.d0=0;S.screen='game';render()}
-function clearBoard(){S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.modal=null;render()}
+function endExtras(){return awards()+chart()+'<button class="big" data-a="copy">Copy results</button>'}
+function start(){S.players=[];for(var i=1;i<=S.n;i++)S.players.push({id:uid(),name:((S.names&&S.names[i-1])||'').trim()||'Player '+i});S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.d0=0;S.ended=false;S.stash={};S.arcId=null;S.arcSig=null;S.screen='game';render()}
+function clearBoard(){S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.ended=false;S.stash={};S.arcId=null;S.arcSig=null;S.modal=null;render()}
 
 function render(){
-  var h='';
-  if(S.screen==='home'){
+  applyTheme();var h='';
+  if(S.screen==='stats'){h=statsView()}else if(S.screen==='home'){
     h='<h1>German Bridge</h1><p>Keep score at the table. How many are playing?</p>'+
     '<div class="card"><div class="step"><button data-a="n" data-d="-1" aria-label="Fewer players">−</button><div class="num">'+S.n+'</div><button data-a="n" data-d="1" aria-label="More players">+</button></div>'+
-    '<div class="pill" style="text-align:center;margin-bottom:12px">'+S.n+' players · '+lastRound(S.n)+' rounds, ending at '+lastRound(S.n)+' cards each</div>'+
+    '<div class="pill" style="text-align:center;margin-bottom:12px">'+S.n+' players · formula: '+lastRound(S.n)+' rounds</div>'+lenControls(S.n)+
     nameInputs()+'<button class="p big" data-a="go">Go!</button></div>'+
-    (S.players.length?'<button class="big" data-a="resume">Continue saved game</button>':'');
+    (S.players.length?'<button class="big" data-a="resume">Continue saved game</button>':'')+'<button class="big" data-a="stats" style="margin-top:10px">Past games and stats</button>';
   } else {
-    var done=S.r>totalR();
+    var done=S.r>totalR()||S.ended;
     var sc=S.players.map(function(p){return score(p.id)}),top=Math.max.apply(null,sc);
-    h='<div class="top"><div><h2>'+(done?'Game over':'Round '+S.r+' of '+totalR())+'</h2>'+(done?'':'<div class="pill">'+cards(S.r)+' card'+(cards(S.r)>1?'s':'')+' each · Dealer: '+esc(dealer().name)+'</div>')+'</div><button data-a="pause" aria-label="Pause">⏸ Pause</button></div>';
-    h+='<div class="bar"><i style="width:'+Math.min(100,Math.round((S.r-1)/totalR()*100))+'%"></i></div>';
+    h='<div class="top"><div><h2>'+(done?'Game over':'Round '+S.r+(S.len==='inf'?'':' of '+totalR()))+'</h2>'+(done?'':'<div class="pill">'+cards(S.r)+' card'+(cards(S.r)>1?'s':'')+' each · Dealer: '+esc(dealer().name)+'</div>')+'</div><div class="row"><button data-a="undo1"'+(UNDO.length?'':' disabled')+' aria-label="Undo last change">\u21a9</button><button data-a="pause" aria-label="Pause">\u23f8 Pause</button></div></div>';
+    if(totalR()<Infinity)h+='<div class="bar"><i style="width:'+Math.min(100,Math.round((S.r-1)/totalR()*100))+'%"></i></div>';
     if(!done)h+='<div class="score">'+S.players.map(function(p,i){return{p:p,s:sc[i]}}).sort(function(a,b){return b.s-a.s}).map(function(o){return'<div class="chip'+(o.s===top&&S.hist.length?' lead':'')+'"><b>'+esc(o.p.name)+'</b><div class="num '+(o.s<0?'neg':'')+'">'+o.s+'</div></div>'}).join('')+'</div>';
     if(done){
-      var w=S.players.filter(function(p,i){return sc[i]===top}).map(function(p){return esc(p.name)}).join(' & ');
+      var rkw=ranked(),w=rkw.filter(function(o){return eq(o,rkw[0])}).map(function(o){return esc(o.p.name)}).join(' & ');
       h+='<div class="card win"><div class="pill">Winner</div><div class="num">'+w+'</div></div><button class="p big" data-a="newgame" style="margin-bottom:12px">New game</button>';
     } else if(S.phase==='bid'){
       var c=cards(S.r),t=sumBids(),bad=t===c;
-      h+='<div class="card"><div class="pill" style="margin-bottom:4px">Enter each player’s guess</div>'+ordered().map(function(p){return'<div class="bidrow"><span class="nm">'+esc(p.name)+dtag(p)+'</span><div class="mini"><button data-a="bid" data-i="'+p.id+'" data-d="-1" aria-label="Lower">−</button><span class="num">'+bid(p.id)+'</span><button data-a="bid" data-i="'+p.id+'" data-d="1" aria-label="Raise">+</button></div></div>'}).join('')+
+      h+='<div class="card"><div class="pill" style="margin-bottom:4px">Enter each player’s guess</div>'+ordered().map(function(p){return'<div class="bidrow"><span class="nm">'+esc(p.name)+dtag(p)+forbid(p)+'</span><div class="mini"><button data-a="bid" data-i="'+p.id+'" data-d="-1" aria-label="Lower">−</button><span class="num">'+bid(p.id)+'</span><button data-a="bid" data-i="'+p.id+'" data-d="1" aria-label="Raise">+</button></div></div>'}).join('')+
       '<div class="tot'+(bad?' bad':'')+'">Total guesses: '+t+' · cannot equal '+c+(bad?'<br>Change a guess to continue.':'')+'</div>'+
       '<button class="p big" data-a="lock"'+(bad?' disabled':'')+'>Lock guesses</button></div>';
     } else {
@@ -135,15 +164,22 @@ function render(){
       S.hist.map(function(x,k){return'<tr class="hr" data-a="fixr" data-k="'+k+'"><td>'+x.r+'<small>'+x.c+' cards</small></td>'+S.players.map(function(p){var d=x.d[p.id];return d==null?'<td>–</td>':'<td class="'+(d<0?'neg':'pos')+'">'+sgn(d)+'<small>guess '+x.b[p.id]+(x.w?' · won '+x.w[p.id]:'')+'</small></td>'}).join('')+'</tr>'}).join('')+'</table></div></details></div>';
     }
   }
-  if(S.screen==='game'&&done){var rk=S.players.map(function(p){return{p:p,s:score(p.id)}}).sort(function(a,b){return b.s-a.s}),pl=0,ps=null,ord=['1st','2nd','3rd'];
-  h+='<div class="card"><h2 style="margin-bottom:8px">Final standings</h2>'+rk.map(function(o,i){if(o.s!==ps){pl=i;ps=o.s}var lab=pl<3?ord[pl]:(pl+1)+'th';return'<div class="bidrow"><span class="nm">'+lab+' · '+esc(o.p.name)+'</span><b class="num '+(o.s<0?'neg':'')+'">'+o.s+'</b></div>'}).join('')+'</div>';}
+  if(S.screen==='game'&&done){var rk=ranked(),pl=0,ps=null,ord=['1st','2nd','3rd'];
+  h+='<div class="card"><h2 style="margin-bottom:8px">Final standings</h2>'+rk.map(function(o,i){if(!ps||!eq(ps,o))pl=i;ps=o;var lab=pl<3?ord[pl]:(pl+1)+'th';return'<div class="bidrow"><span class="nm">'+lab+' \u00b7 '+esc(o.p.name)+(S.tb==='exact'?' <span class="pill">'+o.e+' exact</span>':'')+'</span><b class="num '+(o.s<0?'neg':'')+'">'+o.s+'</b></div>'}).join('')+'</div>';}
   if(S.screen==='game'&&done)h+=endExtras();
+  if(S.screen==='game'&&done&&S.hist.length){var sig=ranked().map(function(o){return o.s}).join(',')+'|'+S.hist.length;if(S.arcSig!==sig){S.arcSig=sig;S.arcId=S.arcId||Date.now();var rk0=ranked();addArc({id:S.arcId,t:S.arcId,r:S.hist.length,p:rk0.map(function(o){return{n:o.p.name,s:o.s,w:eq(o,rk0[0])}})})}}
   h+=modal();
   document.getElementById('app').innerHTML=h;save();
 }
 function modal(){
   var m=S.modal;if(!m)return'';var b='';
-  if(m.t==='pause')b='<h2>Paused</h2><button class="p" data-a="close">Resume</button><button data-a="setdealer">Set dealer</button><button data-a="scores">Edit scores</button><button data-a="edit">Edit players</button>'+(S.hist.length?'<button data-a="undo">Undo last round</button>':'')+'<button class="danger" data-a="askclear">Clear board</button><button data-a="askhome">Home screen</button>';
+  if(m.t==='pause')b='<h2>Paused</h2><button class="p" data-a="close">Resume</button><button data-a="setdealer">Set dealer</button><button data-a="skip">Go to round</button><button data-a="setlen">Set game length</button><button data-a="xfer">Export / import game</button><button data-a="theme">Theme: '+({dark:'Dark',light:'Light'}[S.theme]||'Auto')+'</button><button data-a="tb">Tie-break: '+(S.tb==='exact'?'most exact guesses':'share place')+'</button><button data-a="scores">Edit scores</button><button data-a="edit">Edit players</button>'+(S.hist.length?'<button data-a="undo">Undo last round</button>':'')+''+(S.ended?'<button data-a="unend">Continue playing</button>':'<button class="danger" data-a="askend">End game</button>')+'<button class="danger" data-a="askclear">Clear board</button><button data-a="askhome">Home screen</button>';
+  else if(m.t==='rr')b='<h2>Round '+m.r+' result</h2>'+m.rows.map(function(x){return'<div class="bidrow"><span class="nm">'+esc(x.n)+'</span><span style="text-align:right"><b class="num '+(x.d<0?'neg':'pos')+'">'+sgn(x.d)+'</b><br><span class="pill">total '+x.t+'</span></span></div>'}).join('')+'<div style="height:12px"></div><button class="p" data-a="close">'+(S.r>totalR()?'See final results':'Next round')+'</button>';
+  else if(m.t==='cstat')b='<h2>Clear all past games?</h2><p>This removes the saved history and all-time stats. It cannot be undone.</p><button class="danger" data-a="docstat">Clear history</button><button data-a="close">Cancel</button>';
+  else if(m.t==='xfer')b='<h2>Export / import</h2><p style="margin-bottom:10px">Export gives you your whole game as text to save in Notes. To restore a game, paste it below and tap Import. Importing replaces the game you have now.</p><textarea id="xt" data-a="xt" style="width:100%;height:140px;font:12px/1.3 monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px">'+esc(m.txt||'')+'</textarea>'+(m.msg?'<p class="pill" style="margin:0 0 10px">'+esc(m.msg)+'</p>':'')+'<button class="p" data-a="xexp">Export current game</button><button data-a="ximp">Import pasted game</button><button data-a="pause">Back</button>';
+  else if(m.t==='skip')b='<h2>Go to round</h2><p style="margin-bottom:10px">You are on round '+S.r+'. Pick any round that has no scores yet, earlier or later. The dealer follows the round.</p><input type="number" inputmode="numeric" min="1" data-a="skv" value="'+m.v+'" style="margin-bottom:12px">'+(m.err?'<p class="neg" style="margin:0 0 10px">'+m.err+'</p>':'')+(hasEntries()?'<button class="'+(m.carry?'p':'')+'" data-a="ctog">'+(m.carry?'☑':'☐')+' Bring my current entries with me</button>':'')+'<button class="p" data-a="skgo">Go to this round</button><button data-a="pause">Cancel</button>';
+  else if(m.t==='len')b='<h2>Game length</h2>'+lenControls(S.players.length)+'<p class="pill" style="margin:0 0 12px">Formula for '+S.players.length+' players: '+lastRound(S.players.length)+' rounds. You are on round '+S.r+'.</p><button class="p" data-a="pause">Done</button>';
+  else if(m.t==='end')b='<h2>End the game now?</h2><p>Shows the final summary with the scores so far. An unfinished round is not counted.</p><button class="danger" data-a="doend">End game</button><button data-a="pause">Cancel</button>';
   else if(m.t==='dealer')b='<h2>Who deals round '+S.r+'?</h2>'+S.players.map(function(p){return'<button'+(dealer().id===p.id?' class="p"':'')+' data-a="pickd" data-i="'+p.id+'">'+esc(p.name)+'</button>'}).join('')+'<button data-a="pause">Back</button>';
   else if(m.t==='fix'){var hh=S.hist[m.k],tw2=0;b='<h2>Fix round '+hh.r+'</h2>'+S.players.filter(function(p){return hh.d[p.id]!=null}).map(function(p){var bb=m.b[p.id],ww=m.w[p.id],dd2=dl(bb,ww);tw2+=ww;return'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row sp"><b>'+esc(p.name)+'</b><b class="num '+(dd2<0?'neg':'pos')+'">'+sgn(dd2)+'</b></div><div class="row sp" style="margin-top:6px"><div><div class="pill">Guess</div><div class="mini sm"><button data-a="fb" data-i="'+p.id+'" data-d="-1" aria-label="Lower guess">−</button><span class="num">'+bb+'</span><button data-a="fb" data-i="'+p.id+'" data-d="1" aria-label="Raise guess">+</button></div></div><div><div class="pill">Won</div><div class="mini sm"><button data-a="fw" data-i="'+p.id+'" data-d="-1" aria-label="Fewer wins">−</button><span class="num">'+ww+'</span><button data-a="fw" data-i="'+p.id+'" data-d="1" aria-label="More wins">+</button></div></div></div></div>'}).join('')+'<div class="tot'+(tw2!==hh.c?' bad':'')+'" style="margin-top:12px">Total wins: '+tw2+' · round has '+hh.c+'</div><button class="p" data-a="fsave">Save changes</button><button data-a="close">Cancel</button>'}
   else if(m.t==='scores')b='<h2>Edit scores</h2><p style="margin-bottom:10px">Tap + or − , or type a score.</p>'+S.players.map(function(p){return'<div class="bidrow"><span class="nm">'+esc(p.name)+'</span><div class="mini"><button data-a="adj" data-i="'+p.id+'" data-d="-1" aria-label="Subtract 1" style="margin:0">−</button><input type="number" inputmode="numeric" data-a="sc" data-i="'+p.id+'" value="'+score(p.id)+'" aria-label="Score" style="width:84px;text-align:center;margin:0"><button data-a="adj" data-i="'+p.id+'" data-d="1" aria-label="Add 1" style="margin:0">+</button></div></div>'}).join('')+'<div style="height:12px"></div><button class="p" data-a="pause">Done</button>';
@@ -156,7 +192,9 @@ function modal(){
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,i=el.dataset.i,d=+el.dataset.d;
   if(a==='bg'){if(e.target!==el)return;S.modal=null;return render()}
-  if(a==='name'||a==='sc'||a==='hname')return;
+  if(a==='name'||a==='sc'||a==='hname'||a==='lenv'||a==='skv'||a==='xt')return;
+  if(a==='undo1'){var u=UNDO.pop();if(u){Object.assign(S,JSON.parse(u));S.modal=null}return render()}
+  var pre=snap();
   if(a==='n'){S.n=Math.max(2,Math.min(8,S.n+d))}
   else if(a==='go')start();
   else if(a==='resume'){S.screen='game'}
@@ -167,8 +205,27 @@ document.addEventListener('click',function(e){
   else if(a==='win'){var tot=S.players.reduce(function(x,p){return x+wins(p.id)},0),nw=wins(i)+d;if(nw<0||(d>0&&tot>=cards(S.r)))return;S.res[i]=nw}
   else if(a==='miss'){S.modal={t:'miss',id:i}}
   else if(a==='missok'){var v=Math.abs(parseInt(document.getElementById('missv').value,10));if(isNaN(v))return;S.res[i]={made:false,d:-v};S.modal=null}
-  else if(a==='finish'){if(S.players.reduce(function(x,p){return x+wins(p.id)},0)!==cards(S.r))return;var dd={},bb={},ww={};S.players.forEach(function(p){dd[p.id]=delta(p.id);bb[p.id]=bid(p.id);ww[p.id]=wins(p.id)});S.hist.push({r:S.r,c:cards(S.r),d:dd,b:bb,w:ww});S.r++;S.phase='bid';S.bids={};S.res={}}
-  else if(a==='undo'){var l=S.hist.pop();if(l){S.r=l.r;S.phase='bid';S.bids={};S.res={}}S.modal=null}
+  else if(a==='finish'){if(S.players.reduce(function(x,p){return x+wins(p.id)},0)!==cards(S.r))return;var dd={},bb={},ww={};S.players.forEach(function(p){dd[p.id]=delta(p.id);bb[p.id]=bid(p.id);ww[p.id]=wins(p.id)});S.hist.push({r:S.r,c:cards(S.r),d:dd,b:bb,w:ww,seq:Date.now()});S.hist.sort(function(x,y){return x.r-y.r});var rw=S.players.map(function(p){return{n:p.name,d:dd[p.id],t:score(p.id)}}),rn=S.r;S.r=nextEmpty(S.r);S.bids={};S.res={};S.phase='bid';load(S.r);S.modal={t:'rr',r:rn,rows:rw}}
+  else if(a==='undo'){var ui=-1,us=-1;S.hist.forEach(function(h,q){if((h.seq||0)>=us){us=h.seq||0;ui=q}});if(ui>=0){var l=S.hist.splice(ui,1)[0];stashCur();S.r=l.r;S.phase='bid';S.bids={};S.res={}}S.modal=null}
+  else if(a==='skip'){S.modal={t:'skip',v:S.r+1,carry:hasEntries()}}
+  else if(a==='ctog'){S.modal.carry=!S.modal.carry}
+  else if(a==='skgo'){var sv2=parseInt(S.modal.v,10),mx2=totalR();if(!(sv2>=1)||sv2>mx2){S.modal.err='Enter a round from 1'+(mx2<Infinity?' to '+mx2:'')+'.'}else if(sv2===S.r){S.modal.err='You are already on round '+sv2+'.'}else if(hasR(sv2)){S.modal.err='Round '+sv2+' already has scores. Tap it in the round history to fix it.'}else{if(S.modal.carry){if(S.stash)delete S.stash[sv2];S.r=sv2;if(S.phase==='result'&&sumBids()===sv2){S.phase='bid';S.res={}}}else{stashCur();S.r=sv2;load(sv2)}S.modal=null}}
+  else if(a==='xfer'){S.modal={t:'xfer',txt:'',msg:''}}
+  else if(a==='xexp'){var xt=JSON.stringify(Object.assign({},S,{modal:null}));S.modal.txt=xt;S.modal.msg='Export ready. It is copied if your browser allowed it. If not, tap the box, select all and copy.';try{navigator.clipboard.writeText(xt)}catch(e){}}
+  else if(a==='ximp'){try{var xo=JSON.parse(S.modal.txt||'');if(!xo||!Array.isArray(xo.players)||!Array.isArray(xo.hist))throw 0;xo.modal=null;xo.screen='game';S=Object.assign({r:1,phase:'bid',bids:{},res:{},adj:{},stash:{},d0:0,ended:false,n:4},xo)}catch(e){S.modal.msg='That is not an exported game. Paste the whole export text and try again.'}}
+  else if(a==='zzunused'){}
+  else if(a==='stats'){S.screen='stats'}
+  else if(a==='backhome'){S.screen='home'}
+  else if(a==='askcstat'){S.modal={t:'cstat'}}
+  else if(a==='docstat'){try{localStorage.removeItem('gbridge-arc')}catch(e){}S.modal=null}
+  else if(a==='theme'){S.theme=S.theme==='light'?'dark':S.theme==='dark'?null:'light'}
+  else if(a==='tb'){S.tb=S.tb==='exact'?null:'exact'}
+  else if(a==='setlen'){S.modal={t:'len'}}
+  else if(a==='luf'){S.len=null}
+  else if(a==='lui'){S.len=S.len==='inf'?null:'inf'}
+  else if(a==='askend'){S.modal={t:'end'}}
+  else if(a==='doend'){S.ended=true;S.modal=null}
+  else if(a==='unend'){S.ended=false;S.modal=null}
   else if(a==='setdealer'){S.modal={t:'dealer'}}
   else if(a==='pickd'){var ix2=S.players.findIndex(function(p){return p.id===i}),nn=S.players.length;S.d0=((ix2-(S.r-1))%nn+nn)%nn;S.modal={t:'pause'}}
   else if(a==='mv'){var cur=dealer().id,k=S.players.findIndex(function(p){return p.id===i}),k2=k+d;if(k2>=0&&k2<S.players.length){var tmp=S.players[k];S.players[k]=S.players[k2];S.players[k2]=tmp;var nn2=S.players.length,ci=S.players.findIndex(function(p){return p.id===cur});S.d0=((ci-(S.r-1))%nn2+nn2)%nn2;S.names=S.players.map(function(q){return q.name})}}
@@ -185,7 +242,8 @@ document.addEventListener('click',function(e){
   else if(a==='doclear')return clearBoard();
   else if(a==='askhome'){S.modal={t:'home'}}
   else if(a==='dohome'){S.screen='home';S.modal=null}
-  else if(a==='newgame'){S.players=[];S.hist=[];S.adj={};S.r=1;S.phase='bid';S.bids={};S.res={};S.screen='home'}
+  else if(a==='newgame'){S.players=[];S.hist=[];S.adj={};S.ended=false;S.stash={};S.arcId=null;S.arcSig=null;S.r=1;S.phase='bid';S.bids={};S.res={};S.screen='home'}
+  if(pre!==snap()){UNDO.push(pre);if(UNDO.length>80)UNDO.shift()}
   render();
 });
 function fix(){
@@ -199,11 +257,15 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='sc'){var v=parseInt(t.value,10);if(!isNaN(v)){S.adj=S.adj||{};S.adj[t.dataset.i]=v-hscore(t.dataset.i);save()}}});
 document.addEventListener('change',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='sc')render()});
-document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='hname'){S.names=S.names||[];S.names[+t.dataset.i]=t.value;save()}});
+document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='skv'&&S.modal){S.modal.v=t.value}if(t.dataset&&t.dataset.a==='xt'&&S.modal){S.modal.txt=t.value}if(t.dataset&&t.dataset.a==='lenv'){var v=parseInt(t.value,10);if(v>0){S.len=v;save()}}if(t.dataset&&t.dataset.a==='hname'){S.names=S.names||[];S.names[+t.dataset.i]=t.value;save()}});
 var hold=null,held=false,synth=false;
 function stopHold(){clearTimeout(hold);clearInterval(hold);hold=null}
 document.addEventListener('pointerdown',function(e){held=false;stopHold();var b=e.target.closest&&e.target.closest('.mini button[data-d]');if(!b)return;var q='[data-a="'+b.dataset.a+'"][data-d="'+b.dataset.d+'"]'+(b.dataset.i?'[data-i="'+b.dataset.i+'"]':'');hold=setTimeout(function(){held=true;hold=setInterval(function(){var t=document.querySelector(q);if(t){synth=true;t.click();synth=false}},110)},420)});
 ['pointerup','pointercancel','contextmenu'].forEach(function(n){document.addEventListener(n,stopHold)});
+var wl=null;function keepAwake(){try{if(navigator.wakeLock&&!wl){navigator.wakeLock.request('screen').then(function(l){wl=l;l.addEventListener('release',function(){wl=null})}).catch(function(){})}}catch(e){}}
+document.addEventListener('pointerdown',keepAwake);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')keepAwake()});
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('button')&&navigator.vibrate){try{navigator.vibrate(8)}catch(_){}}});
 document.addEventListener('click',function(e){if(held&&!synth){held=false;e.stopPropagation();e.preventDefault()}},true);
 render();
 </script></body></html>
