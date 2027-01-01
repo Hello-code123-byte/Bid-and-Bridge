@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>German Bridge Scorekeeper</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3efe4;--card:#fffdf7;--ink:#1d2a22;--mut:#6b756d;--line:#ddd6c3;--acc:#1f5c3f;--accT:#fff;--gold:#b8832a;--good:#1f7a4d;--bad:#b3362b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1c16;--card:#183026;--ink:#f1ecdc;--mut:#9db0a4;--line:#2b4a3c;--acc:#e0b04f;--accT:#1a1a12;--gold:#e0b04f;--good:#6fd09a;--bad:#ff8a7d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1c16;--card:#183026;--ink:#f1ecdc;--mut:#9db0a4;--line:#2b4a3c;--acc:#e0b04f;--accT:#1a1a12;--gold:#e0b04f;--good:#6fd09a;--bad:#ff8a7d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+h1,h2,.num{font-family:Fraunces,Georgia,serif}
+h1{font-size:40px;line-height:1.05;margin:36px 0 8px;font-weight:800}
+h2{font-size:22px;margin:0}
+p{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+button{font:inherit;border:0;border-radius:12px;padding:14px 16px;font-weight:600;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
+button.big{width:100%;font-size:18px;padding:16px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.danger{color:var(--bad)}
+.row{display:flex;align-items:center;gap:10px}
+.sp{justify-content:space-between}
+.step{display:flex;align-items:center;justify-content:center;gap:18px;margin:24px 0}
+.step button{width:56px;height:56px;font-size:28px;padding:0}
+.step .num{font-size:64px;font-weight:800;min-width:90px;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.pill{font-size:14px;color:var(--mut)}
+.score{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.chip{flex:0 0 auto;min-width:84px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;text-align:center}
+.chip b{display:block;font-size:13px;font-weight:600;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .num{font-size:26px;font-weight:800}
+.chip.lead{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.neg{color:var(--bad)}.pos{color:var(--good)}
+.bidrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.bidrow:last-child{border:0}
+.bidrow .nm{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mini{display:flex;align-items:center;gap:8px}
+.mini button{width:58px;height:58px;padding:0;font-size:28px;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mini .num{font-size:30px;font-weight:800;width:44px;text-align:center}
+.tot{padding:10px 12px;border-radius:12px;background:var(--bg);text-align:center;margin:8px 0 12px;font-weight:600}
+.tot.bad{color:var(--bad);border:1px solid var(--bad)}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:12px 6px}
+.seg button.on.mk{background:var(--good);color:#fff;border-color:var(--good)}
+.seg button.on.nm2{background:var(--bad);color:#fff;border-color:var(--bad)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mut)}
+td small{display:block;color:var(--mut);font-size:11px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--bg);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto}
+.sheet h2{margin-bottom:14px}
+.sheet button{width:100%;margin-bottom:8px}
+input[type=text],input[type=number]{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.ed{display:flex;gap:8px;margin-bottom:8px}.ed button{width:48px;margin:0;padding:0}
+details summary{cursor:pointer;font-weight:600;padding:6px 0}
+.win{text-align:center;padding:20px 0}.win .num{font-size:48px;font-weight:800}
+.sheet .mini button{width:58px;height:58px;margin:0}
+.sheet .mini.sm button{width:44px;height:44px;font-size:22px}.mini.sm .num{width:32px;font-size:24px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:0 0 12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.dl{display:inline-block;font-size:10px;font-weight:700;background:var(--gold);color:#1a1a12;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+tr.hr{cursor:pointer}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+</style></head><body><div class="wrap" id="app"></div>
+<script>
+var KEY='gbridge-v1',S={screen:'home',n:4,players:[],r:1,phase:'bid',bids:{},res:{},hist:[],modal:null};
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.players&&sv.players.length){S=Object.assign(S,sv,{modal:null})}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function uid(){return Math.random().toString(36).slice(2,8)}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function lastRound(n){return Math.floor((52-n)/n)+1}
+function totalR(){return lastRound(S.players.length)}
+function cards(r){return r}
+function hscore(id){return S.hist.reduce(function(a,h){return a+(h.d[id]||0)},0)}
+function score(id){return hscore(id)+((S.adj&&S.adj[id])||0)}
+function bid(id){return S.bids[id]==null?0:S.bids[id]}
+function sumBids(){return S.players.reduce(function(a,p){return a+bid(p.id)},0)}
+function sgn(v){return v>0?'+'+v:''+v}
+function wins(id){return typeof S.res[id]==='number'?S.res[id]:0}
+function delta(id){return dl(bid(id),wins(id))}
+function dl(b,w){return w===b?b*b+10:-Math.abs(w-b)}
+function dealer(){return S.players[(S.r-1)%S.players.length]}
+function dtag(p){return dealer().id===p.id?'<span class="dl">DEALER</span>':''}
+function nameInputs(){var s='<div style="margin-bottom:14px">';for(var i=0;i<S.n;i++)s+='<input type="text" maxlength="20" data-a="hname" data-i="'+i+'" value="'+esc((S.names&&S.names[i])||'Player '+(i+1))+'" aria-label="Player '+(i+1)+' name" style="margin-bottom:8px">';return s+'</div>'}
+var COL=['#e0b04f','#6fd09a','#ff8a7d','#7fb2ff','#d59bff','#ffb86b','#5fd6d6','#c9c9c9'];
+function results(){var rk=S.players.map(function(p){return{n:p.name,s:score(p.id)}}).sort(function(a,b){return b.s-a.s}),pl=0,ps=null,o=['1st','2nd','3rd'];return'German Bridge results'+String.fromCharCode(10)+rk.map(function(x,i){if(x.s!==ps){pl=i;ps=x.s}return(pl<3?o[pl]:(pl+1)+'th')+' '+x.n+': '+x.s}).join(String.fromCharCode(10))}
+function copyText(tx,btn){function ok(){btn.textContent='Copied!'}function alt(){if(navigator.share){navigator.share({text:tx}).catch(function(){})}else{var ta=document.createElement('textarea');ta.value=tx;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}ta.remove()}}try{navigator.clipboard.writeText(tx).then(ok,alt)}catch(e){alt()}}
+function chart(){var W=320,H=190,L=32,R=8,T=8,B=22,n=S.hist.length;if(n<1)return'';
+ var ser=S.players.map(function(p){var a=[0],t=0;S.hist.forEach(function(h){t+=h.d[p.id]||0;a.push(t)});a[n]+=(S.adj&&S.adj[p.id])||0;return a});
+ var all=[].concat.apply([],ser),mn=Math.min(0,Math.min.apply(null,all)),mx=Math.max(10,Math.max.apply(null,all));
+ function X(i){return L+(W-L-R)*i/n}function Y(v){return T+(H-T-B)*(mx-v)/(mx-mn)}
+ var g='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" opacity=".3"/><text x="2" y="'+(Y(mx)+4)+'" font-size="10" fill="currentColor">'+mx+'</text><text x="2" y="'+(Y(0)+4)+'" font-size="10" fill="currentColor">0</text>'+(mn<0?'<text x="2" y="'+(Y(mn)+4)+'" font-size="10" fill="currentColor">'+mn+'</text>':'')+'<text x="'+(W-R)+'" y="'+(H-5)+'" font-size="10" text-anchor="end" fill="currentColor">Round '+n+'</text>';
+ ser.forEach(function(a,k){g+='<polyline fill="none" stroke="'+COL[k%8]+'" stroke-width="2.5" stroke-linejoin="round" points="'+a.map(function(v,i){return X(i).toFixed(1)+','+Y(v).toFixed(1)}).join(' ')+'"/>'});
+ return'<div class="card"><h2 style="margin-bottom:8px">Score race</h2><svg viewBox="0 0 '+W+' '+H+'" style="width:100%;color:var(--mut)" role="img" aria-label="Score by round">'+g+'</svg><div class="legend">'+S.players.map(function(p,k){return'<span><i style="background:'+COL[k%8]+'"></i>'+esc(p.name)+'</span>'}).join('')+'</div></div>'}
+function endExtras(){return chart()+'<button class="big" data-a="copy">Copy results</button>'}
+function start(){S.players=[];for(var i=1;i<=S.n;i++)S.players.push({id:uid(),name:((S.names&&S.names[i-1])||'').trim()||'Player '+i});S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.screen='game';render()}
+function clearBoard(){S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.modal=null;render()}
+
+function render(){
+  var h='';
+  if(S.screen==='home'){
+    h='<h1>German Bridge</h1><p>Keep score at the table. How many are playing?</p>'+
+    '<div class="card"><div class="step"><button data-a="n" data-d="-1" aria-label="Fewer players">−</button><div class="num">'+S.n+'</div><button data-a="n" data-d="1" aria-label="More players">+</button></div>'+
+    '<div class="pill" style="text-align:center;margin-bottom:12px">'+S.n+' players · '+lastRound(S.n)+' rounds, ending at '+lastRound(S.n)+' cards each</div>'+
+    nameInputs()+'<button class="p big" data-a="go">Go!</button></div>'+
+    (S.players.length?'<button class="big" data-a="resume">Continue saved game</button>':'');
+  } else {
+    var done=S.r>totalR();
+    var sc=S.players.map(function(p){return score(p.id)}),top=Math.max.apply(null,sc);
+    h='<div class="top"><div><h2>'+(done?'Game over':'Round '+S.r+' of '+totalR())+'</h2>'+(done?'':'<div class="pill">'+cards(S.r)+' card'+(cards(S.r)>1?'s':'')+' each · Dealer: '+esc(dealer().name)+'</div>')+'</div><button data-a="pause" aria-label="Pause">⏸ Pause</button></div>';
+    h+='<div class="bar"><i style="width:'+Math.min(100,Math.round((S.r-1)/totalR()*100))+'%"></i></div>';
+    if(!done)h+='<div class="score">'+S.players.map(function(p,i){return{p:p,s:sc[i]}}).sort(function(a,b){return b.s-a.s}).map(function(o){return'<div class="chip'+(o.s===top&&S.hist.length?' lead':'')+'"><b>'+esc(o.p.name)+'</b><div class="num '+(o.s<0?'neg':'')+'">'+o.s+'</div></div>'}).join('')+'</div>';
+    if(done){
+      var w=S.players.filter(function(p,i){return sc[i]===top}).map(function(p){return esc(p.name)}).join(' & ');
+      h+='<div class="card win"><div class="pill">Winner</div><div class="num">'+w+'</div></div><button class="p big" data-a="newgame" style="margin-bottom:12px">New game</button>';
+    } else if(S.phase==='bid'){
+      var c=cards(S.r),t=sumBids(),bad=t===c;
+      h+='<div class="card"><div class="pill" style="margin-bottom:4px">Enter each player’s guess (dealer bids last)</div>'+S.players.map(function(p){return'<div class="bidrow"><span class="nm">'+esc(p.name)+dtag(p)+'</span><div class="mini"><button data-a="bid" data-i="'+p.id+'" data-d="-1" aria-label="Lower">−</button><span class="num">'+bid(p.id)+'</span><button data-a="bid" data-i="'+p.id+'" data-d="1" aria-label="Raise">+</button></div></div>'}).join('')+
+      '<div class="tot'+(bad?' bad':'')+'">Total guesses: '+t+' · cannot equal '+c+(bad?'<br>Change a guess to continue.':'')+'</div>'+
+      '<button class="p big" data-a="lock"'+(bad?' disabled':'')+'>Lock guesses</button></div>';
+    } else {
+      var tw=S.players.reduce(function(a,p){return a+wins(p.id)},0),c2=cards(S.r);
+      h+='<div class="card"><div class="pill" style="margin-bottom:4px">Enter how many hands each player won</div>'+S.players.map(function(p){var b=bid(p.id),d=delta(p.id);
+        return'<div class="bidrow"><span class="nm">'+esc(p.name)+dtag(p)+'<br><span class="pill">guessed '+b+' · <b class="'+(d<0?'neg':'pos')+'">'+sgn(d)+'</b></span></span><div class="mini"><button data-a="win" data-i="'+p.id+'" data-d="-1" aria-label="Fewer wins">−</button><span class="num">'+wins(p.id)+'</span><button data-a="win" data-i="'+p.id+'" data-d="1" aria-label="More wins">+</button></div></div>'}).join('')+
+      '<div class="tot'+(tw!==c2?' bad':'')+'">Total wins: '+tw+' · must equal '+c2+'</div><button class="p big" data-a="finish"'+(tw!==c2?' disabled':'')+'>Finish round '+S.r+'</button></div>';
+    }
+    if(S.hist.length){
+      h+='<div class="card"><details><summary>Round history (tap a round to fix it)</summary><div class="tw"><table><tr><th>Rd</th>'+S.players.map(function(p){return'<th>'+esc(p.name)+'</th>'}).join('')+'</tr>'+
+      S.hist.map(function(x,k){return'<tr class="hr" data-a="fixr" data-k="'+k+'"><td>'+x.r+'<small>'+x.c+' cards</small></td>'+S.players.map(function(p){var d=x.d[p.id];return d==null?'<td>–</td>':'<td class="'+(d<0?'neg':'pos')+'">'+sgn(d)+'<small>guess '+x.b[p.id]+(x.w?' · won '+x.w[p.id]:'')+'</small></td>'}).join('')+'</tr>'}).join('')+'</table></div></details></div>';
+    }
+  }
+  if(S.screen==='game'&&done){var rk=S.players.map(function(p){return{p:p,s:score(p.id)}}).sort(function(a,b){return b.s-a.s}),pl=0,ps=null,ord=['1st','2nd','3rd'];
+  h+='<div class="card"><h2 style="margin-bottom:8px">Final standings</h2>'+rk.map(function(o,i){if(o.s!==ps){pl=i;ps=o.s}var lab=pl<3?ord[pl]:(pl+1)+'th';return'<div class="bidrow"><span class="nm">'+lab+' · '+esc(o.p.name)+'</span><b class="num '+(o.s<0?'neg':'')+'">'+o.s+'</b></div>'}).join('')+'</div>';}
+  if(S.screen==='game'&&done)h+=endExtras();
+  h+=modal();
+  document.getElementById('app').innerHTML=h;save();
+}
+function modal(){
+  var m=S.modal;if(!m)return'';var b='';
+  if(m.t==='pause')b='<h2>Paused</h2><button class="p" data-a="close">Resume</button><button data-a="scores">Edit scores</button><button data-a="edit">Edit players</button>'+(S.hist.length?'<button data-a="undo">Undo last round</button>':'')+'<button class="danger" data-a="askclear">Clear board</button><button data-a="askhome">Home screen</button>';
+  else if(m.t==='fix'){var hh=S.hist[m.k],tw2=0;b='<h2>Fix round '+hh.r+'</h2>'+S.players.filter(function(p){return hh.d[p.id]!=null}).map(function(p){var bb=m.b[p.id],ww=m.w[p.id],dd2=dl(bb,ww);tw2+=ww;return'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row sp"><b>'+esc(p.name)+'</b><b class="num '+(dd2<0?'neg':'pos')+'">'+sgn(dd2)+'</b></div><div class="row sp" style="margin-top:6px"><div><div class="pill">Guess</div><div class="mini sm"><button data-a="fb" data-i="'+p.id+'" data-d="-1" aria-label="Lower guess">−</button><span class="num">'+bb+'</span><button data-a="fb" data-i="'+p.id+'" data-d="1" aria-label="Raise guess">+</button></div></div><div><div class="pill">Won</div><div class="mini sm"><button data-a="fw" data-i="'+p.id+'" data-d="-1" aria-label="Fewer wins">−</button><span class="num">'+ww+'</span><button data-a="fw" data-i="'+p.id+'" data-d="1" aria-label="More wins">+</button></div></div></div></div>'}).join('')+'<div class="tot'+(tw2!==hh.c?' bad':'')+'" style="margin-top:12px">Total wins: '+tw2+' · round has '+hh.c+'</div><button class="p" data-a="fsave">Save changes</button><button data-a="close">Cancel</button>'}
+  else if(m.t==='scores')b='<h2>Edit scores</h2><p style="margin-bottom:10px">Tap + or − , or type a score.</p>'+S.players.map(function(p){return'<div class="bidrow"><span class="nm">'+esc(p.name)+'</span><div class="mini"><button data-a="adj" data-i="'+p.id+'" data-d="-1" aria-label="Subtract 1" style="margin:0">−</button><input type="number" inputmode="numeric" data-a="sc" data-i="'+p.id+'" value="'+score(p.id)+'" aria-label="Score" style="width:84px;text-align:center;margin:0"><button data-a="adj" data-i="'+p.id+'" data-d="1" aria-label="Add 1" style="margin:0">+</button></div></div>'}).join('')+'<div style="height:12px"></div><button class="p" data-a="pause">Done</button>';
+  else if(m.t==='edit')b='<h2>Edit players</h2>'+S.players.map(function(p){return'<div class="ed"><input type="text" maxlength="20" value="'+esc(p.name)+'" data-i="'+p.id+'" data-a="name" aria-label="Player name"><button class="danger" data-a="del" data-i="'+p.id+'" aria-label="Remove player"'+(S.players.length<=2?' disabled':'')+'>✕</button></div>'}).join('')+'<button data-a="add"'+(S.players.length>=8?' disabled':'')+'>+ Add player</button><button class="p" data-a="pause">Done</button><p class="pill" style="margin:0">Changing the player count changes the number of rounds. Removed players lose their scores.</p>';
+  else if(m.t==='miss'){var p=S.players.filter(function(q){return q.id===m.id})[0];b='<h2>'+esc(p?p.name:'')+' did not make it</h2><p style="margin-bottom:10px">How many points to subtract?</p><input type="number" inputmode="numeric" min="0" id="missv" placeholder="e.g. 3" style="margin-bottom:12px"><button class="p" data-a="missok" data-i="'+m.id+'">Subtract points</button><button data-a="close2">Cancel</button>'}
+  else if(m.t==='clear')b='<h2>Clear board?</h2><p>All scores reset and the game goes back to round 1. Players stay.</p><button class="danger" data-a="doclear">Clear board</button><button data-a="pause">Cancel</button>';
+  else if(m.t==='home')b='<h2>Go to home screen?</h2><p>Your game stays saved. You can continue it from the home screen.</p><button class="p" data-a="dohome">Go home</button><button data-a="pause">Cancel</button>';
+  return'<div class="modal" data-a="bg"><div class="sheet" role="dialog">'+b+'</div></div>';
+}
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,i=el.dataset.i,d=+el.dataset.d;
+  if(a==='bg'){if(e.target!==el)return;S.modal=null;return render()}
+  if(a==='name'||a==='sc'||a==='hname')return;
+  if(a==='n'){S.n=Math.max(2,Math.min(8,S.n+d))}
+  else if(a==='go')start();
+  else if(a==='resume'){S.screen='game'}
+  else if(a==='pause'){S.modal={t:'pause'}}
+  else if(a==='close'||a==='close2'){S.modal=null}
+  else if(a==='bid'){S.bids[i]=Math.max(0,Math.min(99,bid(i)+d))}
+  else if(a==='lock'){if(sumBids()!==cards(S.r)){S.phase='result';S.res={}}}
+  else if(a==='win'){var tot=S.players.reduce(function(x,p){return x+wins(p.id)},0),nw=wins(i)+d;if(nw<0||(d>0&&tot>=cards(S.r)))return;S.res[i]=nw}
+  else if(a==='miss'){S.modal={t:'miss',id:i}}
+  else if(a==='missok'){var v=Math.abs(parseInt(document.getElementById('missv').value,10));if(isNaN(v))return;S.res[i]={made:false,d:-v};S.modal=null}
+  else if(a==='finish'){if(S.players.reduce(function(x,p){return x+wins(p.id)},0)!==cards(S.r))return;var dd={},bb={},ww={};S.players.forEach(function(p){dd[p.id]=delta(p.id);bb[p.id]=bid(p.id);ww[p.id]=wins(p.id)});S.hist.push({r:S.r,c:cards(S.r),d:dd,b:bb,w:ww});S.r++;S.phase='bid';S.bids={};S.res={}}
+  else if(a==='undo'){var l=S.hist.pop();if(l){S.r=l.r;S.phase='bid';S.bids={};S.res={}}S.modal=null}
+  else if(a==='fixr'){var hx=S.hist[+el.dataset.k],fb={},fw={};S.players.forEach(function(p){var dv=hx.d[p.id];if(dv==null)return;var bq=hx.b[p.id];fb[p.id]=bq;fw[p.id]=hx.w&&hx.w[p.id]!=null?hx.w[p.id]:(dv>0?bq:Math.max(0,bq+dv))});S.modal={t:'fix',k:+el.dataset.k,b:fb,w:fw}}
+  else if(a==='fb'||a==='fw'){var mm=a==='fb'?S.modal.b:S.modal.w;mm[i]=Math.max(0,Math.min(99,mm[i]+d))}
+  else if(a==='fsave'){var hs=S.hist[S.modal.k];hs.w=hs.w||{};Object.keys(S.modal.b).forEach(function(id){hs.b[id]=S.modal.b[id];hs.w[id]=S.modal.w[id];hs.d[id]=dl(S.modal.b[id],S.modal.w[id])});S.modal=null}
+  else if(a==='copy'){copyText(results(),el);return}
+  else if(a==='scores'){S.modal={t:'scores'}}
+  else if(a==='adj'){S.adj=S.adj||{};S.adj[i]=(S.adj[i]||0)+d}
+  else if(a==='edit'){S.modal={t:'edit'}}
+  else if(a==='del'){S.players=S.players.filter(function(p){return p.id!==i});delete S.bids[i];delete S.res[i];fix()}
+  else if(a==='add'){S.players.push({id:uid(),name:'Player '+(S.players.length+1)});fix()}
+  else if(a==='askclear'){S.modal={t:'clear'}}
+  else if(a==='doclear')return clearBoard();
+  else if(a==='askhome'){S.modal={t:'home'}}
+  else if(a==='dohome'){S.screen='home';S.modal=null}
+  else if(a==='newgame'){S.players=[];S.hist=[];S.adj={};S.r=1;S.phase='bid';S.bids={};S.res={};S.screen='home'}
+  render();
+});
+function fix(){
+  S.n=S.players.length;S.names=S.players.map(function(q){return q.name});
+  if(S.r>totalR()&&S.hist.length)S.r=Math.min(S.r,totalR()+1);
+  
+  if(S.phase==='result'&&S.r<=totalR()){S.phase='bid';S.res={}}
+}
+document.addEventListener('input',function(e){
+  var t=e.target;if(t.dataset&&t.dataset.a==='name'){var p=S.players.filter(function(q){return q.id===t.dataset.i})[0];if(p){p.name=t.value.trim()?t.value:'Player';S.names=S.players.map(function(q){return q.name});save()}}
+});
+document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='sc'){var v=parseInt(t.value,10);if(!isNaN(v)){S.adj=S.adj||{};S.adj[t.dataset.i]=v-hscore(t.dataset.i);save()}}});
+document.addEventListener('change',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='sc')render()});
+document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.a==='hname'){S.names=S.names||[];S.names[+t.dataset.i]=t.value;save()}});
+var hold=null,held=false,synth=false;
+function stopHold(){clearTimeout(hold);clearInterval(hold);hold=null}
+document.addEventListener('pointerdown',function(e){held=false;stopHold();var b=e.target.closest&&e.target.closest('.mini button[data-d]');if(!b)return;var q='[data-a="'+b.dataset.a+'"][data-d="'+b.dataset.d+'"]'+(b.dataset.i?'[data-i="'+b.dataset.i+'"]':'');hold=setTimeout(function(){held=true;hold=setInterval(function(){var t=document.querySelector(q);if(t){synth=true;t.click();synth=false}},110)},420)});
+['pointerup','pointercancel','contextmenu'].forEach(function(n){document.addEventListener(n,stopHold)});
+document.addEventListener('click',function(e){if(held&&!synth){held=false;e.stopPropagation();e.preventDefault()}},true);
+render();
+</script></body></html>
