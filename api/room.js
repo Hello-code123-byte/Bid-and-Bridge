@@ -1,6 +1,7 @@
 // Vercel serverless function: stores one live game per room code in Upstash Redis.
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const CLOSE_AFTER_END = 10 * 60 * 1000; // room closes 10 minutes after the game ends
 
 async function redis(cmd) {
   const r = await fetch(URL_, {
@@ -24,7 +25,7 @@ module.exports = async (req, res) => {
       const raw = await redis(['GET', 'gb:' + code]);
       if (!raw) return res.status(404).json({ error: 'Room not found' });
       const o = JSON.parse(raw);
-      return res.status(200).json({ state: o.state, t: o.t }); // the host key is never sent
+      return res.status(200).json({ state: o.state, t: o.t, endedAt: o.endedAt || 0 }); // host key is never sent
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
@@ -32,11 +33,19 @@ module.exports = async (req, res) => {
       const key = String(b.key || '');
       if (!code || key.length < 16) return res.status(400).json({ error: 'Bad request' });
       const raw = await redis(['GET', 'gb:' + code]);
-      if (raw && JSON.parse(raw).key !== key) return res.status(403).json({ error: 'Not the host' });
+      const prev = raw ? JSON.parse(raw) : null;
+      if (prev && prev.key !== key) return res.status(403).json({ error: 'Not the host' });
       if (b.stop) { await redis(['DEL', 'gb:' + code]); return res.status(200).json({ ok: true }); }
-      const body = JSON.stringify({ key, state: b.state, t: Date.now() });
+      const now = Date.now();
+      let endedAt = 0, ttl = 86400;
+      if (b.done) { // game over: keep the original end time and close 10 minutes after it
+        endedAt = (prev && prev.endedAt) || now;
+        ttl = Math.ceil((endedAt + CLOSE_AFTER_END - now) / 1000);
+        if (ttl < 1) { await redis(['DEL', 'gb:' + code]); return res.status(200).json({ ok: true, closed: true }); }
+      }
+      const body = JSON.stringify({ key, state: b.state, t: now, endedAt });
       if (body.length > 200000) return res.status(413).json({ error: 'Too large' });
-      await redis(['SET', 'gb:' + code, body, 'EX', 86400]);
+      await redis(['SET', 'gb:' + code, body, 'EX', ttl]);
       return res.status(200).json({ ok: true });
     }
     return res.status(405).json({ error: 'Method not allowed' });
