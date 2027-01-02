@@ -64,6 +64,11 @@ details summary{cursor:pointer;font-weight:600;padding:6px 0}
 .sheet .mini button{width:58px;height:58px;margin:0}
 .sheet .mini.sm button{width:44px;height:44px;font-size:22px}.mini.sm .num{width:32px;font-size:24px}
 .sheet .row>button{width:auto;margin:0}
+.tvr{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;background:var(--card)}
+.tvr.lead{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.tvr .pl{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:22px;width:30px;color:var(--mut)}
+.tvr .nm{flex:1;font-size:20px;font-weight:700}.tvr .gs{font-size:14px;color:var(--mut);text-align:right}.tvr .sc{font-size:34px;font-weight:800;min-width:70px;text-align:right}
+@media (min-width:1000px){.tvmode .wrap{max-width:1200px}.tvmode .tvr .nm{font-size:34px}.tvmode .tvr .sc{font-size:52px}.tvmode .tvr .gs{font-size:20px}.tvmode .tvr .pl{font-size:32px}.tvmode th,.tvmode td{font-size:18px}}
 @media (min-width:700px){.wrap{max-width:760px;padding:24px 24px 60px}h1{font-size:56px}.chip{min-width:120px}.score{flex-wrap:wrap;overflow:visible}.modal{align-items:center}.sheet{max-width:560px;border-radius:20px}}
 @media (max-height:500px) and (orientation:landscape){.step{margin:10px 0}.step .num{font-size:44px}h1{margin:12px 0 4px}}.row input{flex:1;min-width:0}
 .bar{height:6px;background:var(--line);border-radius:3px;margin:0 0 12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
@@ -71,9 +76,9 @@ details summary{cursor:pointer;font-weight:600;padding:6px 0}
 tr.hr{cursor:pointer}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 </style></head><body><div class="wrap" id="app"></div>
 <script>
-var KEY='gbridge-v1',S={screen:'home',n:4,players:[],r:1,phase:'bid',bids:{},res:{},hist:[],modal:null};
-try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.players&&sv.players.length){S=Object.assign(S,sv,{modal:null})}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var VIEW=(new URLSearchParams(location.search).get('view')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');var KEY='gbridge-v1',S={screen:'home',n:4,players:[],r:1,phase:'bid',bids:{},res:{},hist:[],modal:null};
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(!VIEW&&sv&&sv.players&&sv.players.length){S=Object.assign(S,sv,{modal:null})}}catch(e){}
+function save(){if(VIEW)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function uid(){return Math.random().toString(36).slice(2,8)}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function lastRound(n){return Math.floor((52-n)/n)+1}
@@ -132,7 +137,7 @@ function start(){S.players=[];for(var i=1;i<=S.n;i++)S.players.push({id:uid(),na
 function clearBoard(){S.r=1;S.phase='bid';S.bids={};S.res={};S.hist=[];S.adj={};S.ended=false;S.stash={};S.arcId=null;S.arcSig=null;S.modal=null;render()}
 
 function render(){
-  applyTheme();var h='';
+  applyTheme();if(VIEW)return renderTV();var h='';
   if(S.screen==='stats'){h=statsView()}else if(S.screen==='home'){
     h='<h1>German Bridge</h1><p>Keep score at the table. How many are playing?</p>'+
     '<div class="card"><div class="step"><button data-a="n" data-d="-1" aria-label="Fewer players">−</button><div class="num">'+S.n+'</div><button data-a="n" data-d="1" aria-label="More players">+</button></div>'+
@@ -169,11 +174,12 @@ function render(){
   if(S.screen==='game'&&done)h+=endExtras();
   if(S.screen==='game'&&done&&S.hist.length){var sig=ranked().map(function(o){return o.s}).join(',')+'|'+S.hist.length;if(S.arcSig!==sig){S.arcSig=sig;S.arcId=S.arcId||Date.now();var rk0=ranked();addArc({id:S.arcId,t:S.arcId,r:S.hist.length,p:rk0.map(function(o){return{n:o.p.name,s:o.s,w:eq(o,rk0[0])}})})}}
   h+=modal();
-  document.getElementById('app').innerHTML=h;save();
+  document.getElementById('app').innerHTML=h;save();pushLive();
 }
 function modal(){
   var m=S.modal;if(!m)return'';var b='';
-  if(m.t==='pause')b='<h2>Paused</h2><button class="p" data-a="close">Resume</button><button data-a="setdealer">Set dealer</button><button data-a="skip">Go to round</button><button data-a="setlen">Set game length</button><button data-a="xfer">Export / import game</button><button data-a="theme">Theme: '+({dark:'Dark',light:'Light'}[S.theme]||'Auto')+'</button><button data-a="tb">Tie-break: '+(S.tb==='exact'?'most exact guesses':'share place')+'</button><button data-a="scores">Edit scores</button><button data-a="edit">Edit players</button>'+(S.hist.length?'<button data-a="undo">Undo last round</button>':'')+''+(S.ended?'<button data-a="unend">Continue playing</button>':'<button class="danger" data-a="askend">End game</button>')+'<button class="danger" data-a="askclear">Clear board</button><button data-a="askhome">Home screen</button>';
+  if(m.t==='pause')b='<h2>Paused</h2><button class="p" data-a="close">Resume</button><button data-a="setdealer">Set dealer</button><button data-a="skip">Go to round</button><button data-a="setlen">Set game length</button><button data-a="live">Live scoreboard link</button><button data-a="xfer">Export / import game</button><button data-a="theme">Theme: '+({dark:'Dark',light:'Light'}[S.theme]||'Auto')+'</button><button data-a="tb">Tie-break: '+(S.tb==='exact'?'most exact guesses':'share place')+'</button><button data-a="scores">Edit scores</button><button data-a="edit">Edit players</button>'+(S.hist.length?'<button data-a="undo">Undo last round</button>':'')+''+(S.ended?'<button data-a="unend">Continue playing</button>':'<button class="danger" data-a="askend">End game</button>')+'<button class="danger" data-a="askclear">Clear board</button><button data-a="askhome">Home screen</button>';
+  else if(m.t==='live'){var lk=LIVE?location.origin+location.pathname+'?view='+LIVE.code:'';b='<h2>Live scoreboard</h2>'+(LIVE?'<p style="margin-bottom:10px">Send this link to your family. They see the leaderboard, guesses, round and history update live. They can\u2019t change anything.</p><div class="card" style="text-align:center"><div class="pill">Room code</div><div class="num" style="font-size:44px;font-weight:800;letter-spacing:4px">'+LIVE.code+'</div></div><input type="text" readonly value="'+esc(lk)+'" onclick="this.select()" style="margin-bottom:8px"><p class="pill" id="lstat" style="margin:0 0 10px">'+liveMsg()+'</p><button class="p" data-a="lcopy">Copy link</button><button class="danger" data-a="lstop">Stop sharing</button>':'<p style="margin-bottom:10px">Start a live link that family can open on their phones or a TV. Viewers can\u2019t edit anything. A room expires 24 hours after its last update.</p><button class="p" data-a="lstart">Start live sharing</button>')+'<button data-a="pause">Back</button>'}
   else if(m.t==='rr')b='<h2>Round '+m.r+' result</h2>'+m.rows.map(function(x){return'<div class="bidrow"><span class="nm">'+esc(x.n)+'</span><span style="text-align:right"><b class="num '+(x.d<0?'neg':'pos')+'">'+sgn(x.d)+'</b><br><span class="pill">total '+x.t+'</span></span></div>'}).join('')+'<div style="height:12px"></div><button class="p" data-a="close">'+(S.r>totalR()?'See final results':'Next round')+'</button>';
   else if(m.t==='cstat')b='<h2>Clear all past games?</h2><p>This removes the saved history and all-time stats. It cannot be undone.</p><button class="danger" data-a="docstat">Clear history</button><button data-a="close">Cancel</button>';
   else if(m.t==='xfer')b='<h2>Export / import</h2><p style="margin-bottom:10px">Export gives you your whole game as text to save in Notes. To restore a game, paste it below and tap Import. Importing replaces the game you have now.</p><textarea id="xt" data-a="xt" style="width:100%;height:140px;font:12px/1.3 monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px">'+esc(m.txt||'')+'</textarea>'+(m.msg?'<p class="pill" style="margin:0 0 10px">'+esc(m.msg)+'</p>':'')+'<button class="p" data-a="xexp">Export current game</button><button data-a="ximp">Import pasted game</button><button data-a="pause">Back</button>';
@@ -214,6 +220,10 @@ document.addEventListener('click',function(e){
   else if(a==='xexp'){var xt=JSON.stringify(Object.assign({},S,{modal:null}));S.modal.txt=xt;S.modal.msg='Export ready. It is copied if your browser allowed it. If not, tap the box, select all and copy.';try{navigator.clipboard.writeText(xt)}catch(e){}}
   else if(a==='ximp'){try{var xo=JSON.parse(S.modal.txt||'');if(!xo||!Array.isArray(xo.players)||!Array.isArray(xo.hist))throw 0;xo.modal=null;xo.screen='game';S=Object.assign({r:1,phase:'bid',bids:{},res:{},adj:{},stash:{},d0:0,ended:false,n:4},xo)}catch(e){S.modal.msg='That is not an exported game. Paste the whole export text and try again.'}}
   else if(a==='zzunused'){}
+  else if(a==='live'){S.modal={t:'live'}}
+  else if(a==='lstart'){startLive()}
+  else if(a==='lstop'){stopLive()}
+  else if(a==='lcopy'){copyText(location.origin+location.pathname+'?view='+LIVE.code,el);return}
   else if(a==='stats'){S.screen='stats'}
   else if(a==='backhome'){S.screen='home'}
   else if(a==='askcstat'){S.modal={t:'cstat'}}
@@ -267,5 +277,30 @@ document.addEventListener('pointerdown',keepAwake);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')keepAwake()});
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('button')&&navigator.vibrate){try{navigator.vibrate(8)}catch(_){}}});
 document.addEventListener('click',function(e){if(held&&!synth){held=false;e.stopPropagation();e.preventDefault()}},true);
-render();
+var LIVE=null,liveStat='',liveT=null,lastSent='';
+try{LIVE=JSON.parse(localStorage.getItem('gbridge-live')||'null')}catch(e){}
+function liveState(){return{players:S.players,r:S.r,phase:S.phase,bids:S.bids,res:S.res,hist:S.hist,adj:S.adj,d0:S.d0,ended:S.ended,len:S.len,tb:S.tb}}
+function liveMsg(){return liveStat==='ok'?'Connected. Updates are sent automatically.':liveStat==='err'?'Could not reach the live server. It needs the Vercel storage setup.':'Connecting\u2026'}
+function setStat(x){liveStat=x;var el=document.getElementById('lstat');if(el)el.textContent=liveMsg()}
+function pushLive(force){if(!LIVE||VIEW)return;var j=JSON.stringify(liveState());if(j===lastSent&&!force)return;lastSent=j;clearTimeout(liveT);liveT=setTimeout(function(){fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:LIVE.code,key:LIVE.key,state:JSON.parse(j)})}).then(function(r){if(r.ok)setStat('ok');else{lastSent='';setStat('err')}}).catch(function(){lastSent='';setStat('err')})},400)}
+function startLive(){var c='',A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';for(var i=0;i<5;i++)c+=A[Math.floor(Math.random()*A.length)];LIVE={code:c,key:uid()+uid()+uid()+uid()};try{localStorage.setItem('gbridge-live',JSON.stringify(LIVE))}catch(e){}lastSent='';pushLive(true)}
+function stopLive(){if(LIVE){try{fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:LIVE.code,key:LIVE.key,stop:true})})}catch(e){}}LIVE=null;liveStat='';try{localStorage.removeItem('gbridge-live')}catch(e){}}
+var VS={err:'',t:0};
+function pollV(){fetch('/api/room?code='+VIEW,{cache:'no-store'}).then(function(r){if(r.status===404){VS.err='Room not found. Check the code, or wait for the host to start sharing.';return null}if(!r.ok)throw 0;return r.json()}).then(function(j){if(j&&j.state){VS.err='';VS.t=j.t||Date.now();Object.assign(S,{r:1,phase:'bid',bids:{},res:{},adj:{},d0:0,ended:false,len:null,tb:null,hist:[],players:[],stash:{}},j.state)}renderTV()}).catch(function(){VS.err='Connection lost. Retrying\u2026';renderTV()})}
+function startViewer(){keepAwake();renderTV();pollV();setInterval(pollV,2500)}
+function renderTV(){applyTheme();document.body.className='tvmode';document.title='German Bridge \u2013 Live';
+ var h='<div class="top"><div><h2>German Bridge <span class="dl" style="margin:0">LIVE</span></h2><div class="pill">Room '+VIEW+(VS.t?' \u00b7 updated '+new Date(VS.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}):'')+'</div></div></div>';
+ if(!S.players.length){h+='<div class="card"><p style="margin:0">'+esc(VS.err||'Connecting\u2026')+'</p></div>'}
+ else{
+  if(VS.err)h+='<div class="tot bad">'+esc(VS.err)+'</div>';
+  var done=S.r>totalR()||S.ended,rk=ranked(),pl=0,ps=null;
+  if(done){var wn=rk.filter(function(o){return eq(o,rk[0])}).map(function(o){return esc(o.p.name)}).join(' & ');h+='<div class="card win"><div class="pill">Game over \u00b7 Winner</div><div class="num">'+wn+'</div></div>'}
+  else{var bs=0;S.players.forEach(function(p){bs+=bid(p.id)});
+   h+='<div class="card" style="text-align:center"><div class="pill">Round</div><div class="num" style="font-size:56px;font-weight:800;line-height:1.1">'+S.r+(S.len==='inf'?'':'<span class="pill"> of '+totalR()+'</span>')+'</div><div style="font-size:18px;font-weight:600">'+cards(S.r)+' card'+(cards(S.r)>1?'s':'')+' each \u00b7 Dealer: '+esc(dealer().name)+'</div><div class="pill" style="margin-top:4px">'+(S.phase==='result'?'Guesses locked \u00b7 total '+bs+' \u00b7 hands being played':'Entering guesses \u00b7 total '+bs+' so far')+'</div></div>'}
+  h+='<div class="card">'+rk.map(function(o,i){if(!ps||!eq(ps,o))pl=i;ps=o;var p=o.p,w=S.res[p.id];return'<div class="tvr'+(S.hist.length&&eq(o,rk[0])?' lead':'')+'"><span class="pl">'+(pl+1)+'</span><span class="nm">'+esc(p.name)+(done?'':dtag(p))+'</span><span class="gs">'+(done?'':(S.phase==='result'||S.bids[p.id]!=null?'Guess <b>'+bid(p.id)+'</b>':'')+(S.phase==='result'&&typeof w==='number'?'<br>Won <b>'+w+'</b>':''))+'</span><span class="sc num'+(o.s<0?' neg':'')+'">'+o.s+'</span></div>'}).join('')+'</div>';
+  if(S.hist.length)h+='<div class="card"><h2 style="margin-bottom:8px;font-size:18px">Round history</h2><div class="tw"><table><tr><th>Rd</th>'+S.players.map(function(p){return'<th>'+esc(p.name)+'</th>'}).join('')+'</tr>'+S.hist.slice().reverse().map(function(x){return'<tr><td>'+x.r+'<small>'+x.c+' cards</small></td>'+S.players.map(function(p){var d=x.d[p.id];return d==null?'<td>\u2013</td>':'<td class="'+(d<0?'neg':'pos')+'">'+sgn(d)+'<small>guess '+x.b[p.id]+(x.w?' \u00b7 won '+x.w[p.id]:'')+'</small></td>'}).join('')+'</tr>'}).join('')+'</table></div></div>';
+  if(done)h+=awards()+chart();
+ }
+ document.getElementById('app').innerHTML=h}
+if(VIEW){startViewer()}else{render()}
 </script></body></html>
